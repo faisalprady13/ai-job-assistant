@@ -4,9 +4,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { fmtDate } from "@/lib/format";
 import { ICON } from "@/features/sankey/layout";
 import { StageEditor } from "./StageEditor";
-import { stageRole } from "./outcome";
+import { stageMeta, stageRole } from "./outcome";
 
-const SOURCE = { manual: "edited by you", rule: "no news (rule)", email: "from email", app: "recorded" } as const;
 
 function Timeline({ items }: { items: { key: string; role?: string; title: string; meta: string }[] }) {
   return (
@@ -44,7 +43,7 @@ export function ApplicationSheet({ id, jobUrl, onClose }: { id: number | null; j
             <h3 className="mt-4 mb-2 text-sm font-semibold text-muted-foreground">Timeline</h3>
             <Timeline items={d.stages.map((s) => ({
               key: `s${s.id}`, role: stageRole(s),
-              title: `${ICON[s.kind] ?? ""}${s.label ?? s.kind}`, meta: `${fmtDate(s.at)} · ${SOURCE[s.source]}`,
+              title: `${ICON[s.kind] ?? ""}${s.label ?? s.kind}`, meta: stageMeta(s),
             }))} />
             {d.emails.length > 0 && (
               <>

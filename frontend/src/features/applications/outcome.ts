@@ -1,5 +1,6 @@
 import type { Outcome, Stage } from "@/api/types";
 import { ICON } from "@/features/sankey/layout";
+import { fmtDate, fmtDateTime } from "@/lib/format";
 
 export const OUTCOME: Record<string, { label: string; role: string; dashed?: boolean }> = {
   offer: { label: "Offer", role: "offer" }, rejected: { label: "Rejected", role: "rejected" },
@@ -16,3 +17,12 @@ export function pathText(stages: Stage[]) {
 }
 export const stageRole = (s: Pick<Stage, "kind" | "round">) =>
   s.kind === "interview" ? `r${Math.min(s.round ?? 1, 4)}` : s.kind;
+
+const SOURCE = { manual: "edited by you", rule: "no news (rule)", email: "from email", app: "recorded" } as const;
+
+/** Interviews show when they take place; the invitation date is labelled as such, never as the interview date. */
+export function stageMeta(s: Stage) {
+  if (s.kind !== "interview" || s.source === "manual" && !s.interview_at) return `${fmtDate(s.at)} · ${SOURCE[s.source]}`;
+  const when = s.interview_at ? `Interview: ${fmtDateTime(s.interview_at)}` : "Interview time not known yet";
+  return `${when} · invited ${fmtDate(s.at)} · ${SOURCE[s.source]}`;
+}

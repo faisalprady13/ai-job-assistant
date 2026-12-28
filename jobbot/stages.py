@@ -45,14 +45,16 @@ def record_application(con, job, source: str, result: str = "submitted", detail:
 
 def manual_edit(con, app_id: int, stages: list[dict]) -> None:
     """Replace the app's post-'applied' path with the user's version. stages: [{kind, round?, label?, at?}]"""
+    times = {r["round"]: r["interview_at"] for r in con.execute(
+        "SELECT round, interview_at FROM stages WHERE app_id=? AND kind='interview'", (app_id,))}
     con.execute("DELETE FROM stages WHERE app_id=? AND kind!='applied'", (app_id,))
     now = now_utc().isoformat()
     for st in stages:
         if st["kind"] == "applied":
             continue
-        con.execute("INSERT INTO stages(app_id,kind,round,label,at,source) VALUES(?,?,?,?,?,?)",
+        con.execute("INSERT INTO stages(app_id,kind,round,label,at,source,interview_at) VALUES(?,?,?,?,?,?,?)",
                     (app_id, st["kind"], st.get("round"), st.get("label") or default_label(st["kind"], st.get("round")),
-                     st.get("at") or now, "manual"))
+                     st.get("at") or now, "manual", times.get(st.get("round")) if st["kind"] == "interview" else None))
     con.execute("UPDATE applications SET detail=COALESCE(detail,'') WHERE id=?", (app_id,))
     con.execute("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
                 (f"edited:{app_id}", json.dumps(now)))
@@ -65,6 +67,14 @@ def default_label(kind: str, rnd: int | None = None) -> str:
 
 
 # ───────────────────────── rebuilding ─────────────────────────
+
+def _set_slot(con, path: list[dict], slot: str | None) -> None:
+    """Store the interview time on the current (latest) round."""
+    rounds = [r for r in path if r["kind"] == "interview"]
+    if slot and rounds:
+        rounds[-1]["interview_at"] = slot
+        con.execute("UPDATE stages SET interview_at=? WHERE id=?", (slot, rounds[-1]["id"]))
+
 
 def rebuild(con, app_id: int, ghosted_after_days: int = 90) -> None:
     edited = con.execute("SELECT v FROM kv WHERE k=?", (f"edited:{app_id}",)).fetchone()
@@ -82,11 +92,20 @@ def rebuild(con, app_id: int, ghosted_after_days: int = 90) -> None:
         if done or (edited_at and at <= edited_at):
             continue
         kind, rnd, label = None, None, None
+        if e["event"] in ("interview_invite", "interview_update") and e["interview_at"]:
+            slot = e["interview_at"]  # a fixed or rescheduled time: the latest one wins
+        else:
+            slot = None
+        if e["event"] == "interview_update":
+            _set_slot(con, path, slot)
+            continue
         if e["event"] == "interview_invite":
             explicit = e["round_number"]
             if explicit and explicit <= rounds:
+                _set_slot(con, path, slot)
                 continue  # already have that round
             if not explicit and last_iv and (at - last_iv).days < SAME_ROUND_DAYS:
+                _set_slot(con, path, slot)
                 continue  # reschedule / confirmation of the same round
             rounds = explicit or rounds + 1
             last_iv = at
@@ -101,14 +120,16 @@ def rebuild(con, app_id: int, ghosted_after_days: int = 90) -> None:
             done = True
         if kind:
             row = dict(app_id=app_id, kind=kind, round=rnd, label=label or default_label(kind, rnd),
-                       at=at.isoformat(), source="email", email_msg_id=e["msg_id"])
-            con.execute("INSERT INTO stages(app_id,kind,round,label,at,source,email_msg_id) VALUES(?,?,?,?,?,?,?)",
-                        tuple(row.values()))
-            path.append(row)
+                       at=at.isoformat(), source="email", email_msg_id=e["msg_id"],
+                       interview_at=slot if kind == "interview" else None)
+            cur = con.execute("INSERT INTO stages(app_id,kind,round,label,at,source,email_msg_id,interview_at) "
+                              "VALUES(?,?,?,?,?,?,?,?)", tuple(row.values()))
+            path.append(row | {"id": cur.lastrowid})
 
     path.sort(key=lambda r: r["at"])
     if path and not any(r["kind"] in TERMINAL for r in path):
-        last = max(parse_time(r["at"]) for r in path)
+        # an interview that is still ahead (or was recent) counts as news
+        last = max(t for r in path for t in (parse_time(r["at"]), parse_time(r.get("interview_at"))) if t)
         if (now_utc() - last).days >= ghosted_after_days:
             at = (last + dt.timedelta(days=ghosted_after_days)).isoformat()
             con.execute("INSERT INTO stages(app_id,kind,round,label,at,source) VALUES(?,?,?,?,?,?)",

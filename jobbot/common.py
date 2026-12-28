@@ -9,6 +9,7 @@ import logging
 import os
 import re
 import sqlite3
+import sys
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
 
@@ -194,10 +195,13 @@ MIGRATIONS = [  # (table, column, type): added if missing
     ("applications", "track", "TEXT"),
     ("applications", "score", "INTEGER"),
     ("applications", "ats", "TEXT"),
+    ("stages", "interview_at", "TEXT"),       # when the interview takes place (`at` = when you were invited)
 ]
 
 
 def db() -> sqlite3.Connection:
+    if "unittest" in sys.modules and DB_PATH.resolve() == (DATA / "jobbot.db").resolve():
+        raise RuntimeError("refusing to open the real database from a test; patch common.DB_PATH to a temp file")
     DATA.mkdir(exist_ok=True)
     con = sqlite3.connect(DB_PATH, timeout=30)
     con.row_factory = sqlite3.Row

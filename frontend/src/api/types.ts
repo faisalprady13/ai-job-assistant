@@ -10,7 +10,10 @@ export interface Stage {
   kind: StageKind;
   round: number | null;
   label: string | null;
+  /** when it was recorded: for interviews, when the invitation arrived */
   at: string;
+  /** when the interview takes place, if a time is fixed */
+  interview_at?: string | null;
   source: "app" | "email" | "manual" | "rule";
   email_msg_id?: string | null;
 }
