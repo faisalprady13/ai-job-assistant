@@ -1,0 +1,154 @@
+# ─────────────────────────────────────────────────────────────
+#  ai-job-assistant config: copy to config.yaml and fill in YOUR details.
+#  config.yaml is git-ignored; never commit it.
+# ─────────────────────────────────────────────────────────────
+
+profile:
+  full_name: Jane Doe
+  first_name: Jane
+  last_name: Doe
+  preferred_name: Jane
+  email: jane.doe@example.com
+  phone: "+49 30 0000000"
+  city: Berlin
+  postal_code: "10115"
+  country: Germany
+  linkedin: https://www.linkedin.com/in/janedoe
+  github: https://github.com/janedoe
+  website: https://janedoe.dev
+  cv_pdf: data/cv.pdf          # put your CV here (data/ is git-ignored)
+  cv_text: data/cv.txt         # pdftotext -layout data/cv.pdf data/cv.txt
+
+# Facts the bot may use when filling application forms. It will NEVER invent
+# anything that isn't here or in your CV; unknown required questions get sent
+# back to you instead.
+form_facts:
+  work_permit: "EU citizen; no visa sponsorship needed"
+  needs_sponsorship: false
+  earliest_start: "Immediately"
+  notice_period: "None (available immediately)"
+  salary_expectation_eur: 60000
+  salary_range: "€55,000 – €65,000 gross per year"
+  willing_to_relocate: false
+  years_experience: 5
+  languages: "English (C2), German (B2)"
+  highest_degree: "B.Sc. Computer Science"
+  how_did_you_hear: "Company careers page"
+  # Diversity / EEO questions → always "prefer not to say"/"decline" if offered.
+  eeo_policy: decline
+  # Optional "keep my data for future roles / talent pool" checkboxes
+  talent_pool_consent: false
+  # Self-ratings used for "rate your expertise" questions (keeps answers consistent).
+  skill_ratings:
+    TypeScript/JavaScript: Expert
+    React / Next.js: Advanced
+    Node.js: Advanced
+    Python: Intermediate
+    Kubernetes: Beginner
+  # Facts not in your CV that forms often ask about. The bot never guesses these.
+  extra_facts:
+    - "Example: has never worked in a sales role"
+
+targets:
+  primary:
+    - Full-Stack Engineer (React/TypeScript/Next.js/Vue + Node.js/NestJS)
+    - Frontend Engineer (React, Next.js, Vue, TypeScript)
+  pivots:
+    - AI / LLM Engineer, AI product engineer (RAG, LLM integration, embeddings, pgvector)
+    - Java / Spring Boot backend engineer
+    - Developer experience / internal tooling / platform frontend
+  seniority:
+    allowed: [mid, senior]
+    junior_allowed_for_pivots: true   # junior OK only for AI/Java/DX pivot roles
+    exclude: [intern, working student, werkstudent, praktikum, staff, principal, head of, director, vp]
+
+location:
+  city: Berlin
+  onsite_hybrid_ok: true      # on-site or hybrid in Berlin
+  remote_ok_if_open_to: "candidates living in Germany (e.g. Germany, DACH, EU, Europe, EMEA, CET/CEST time zones, or worldwide)"
+
+# Ethics filter. Keyword hits in company or title are dropped for free;
+# Claude also judges each company's business against `rules`. Write your own.
+ethics:
+  rules: >
+    REJECT employers whose core business is weapons/defence/military, gambling/betting, tobacco/vaping,
+    or adult content. Judge the company's core product, not just its client list.
+  blocked_keywords: [casino, betting, gambling, lottery, poker, sportsbook, defence, defense, weapon, military,
+    munition, tobacco, vape, porn, adult]
+  blocked_companies: [rheinmetall, tipico, bwin]
+
+scoring:
+  threshold: 70
+  max_age_hours: 24
+  score_model: haiku        # cheap model for scoring (uses your Claude subscription)
+  writer_model: sonnet      # better model for cover letters + form answers
+  batch_size: 8
+  max_jobs_scored_per_run: 60   # protects your subscription usage limits
+
+apply:
+  headless: true            # set false to watch the browser fill forms
+  max_per_day: 15
+  company_cooldown_days: 30 # warn if you applied to the same company recently
+
+# Gmail outcome tracking (IMAP, read-only). Credentials live in .env (GMAIL_ADDRESS, GMAIL_APP_PASSWORD).
+mail:
+  lookback_days: 60            # first sync scans this far back
+  ghosted_after_days: 90       # no news for this long → "ghosted"
+  instant_events: [interview_invite, assessment, offer]   # pinged on Telegram right away
+
+# Weekly self-evaluation (Sundays 19:00 → dashboard http://localhost:8787).
+weekly:
+  min_matches_for_threshold: 10   # don't touch the threshold with less evidence than this
+  min_apps_for_outcomes: 10
+  min_days_for_dead_board: 21
+
+# Sources. Jobs come ONLY from company career pages (the HiringCafe approach).
+# Aggregators are switched off; set enabled: true to bring one back.
+sources:
+  ats:        {enabled: true, every_minutes: 30}
+  arbeitnow:  {enabled: false, every_minutes: 30}
+  remotive:   {enabled: false, every_minutes: 360}
+  remoteok:   {enabled: false, every_minutes: 60}
+  weworkremotely: {enabled: false, every_minutes: 60}
+  hackernews: {enabled: false, every_minutes: 60}
+  adzuna:     {enabled: false, every_minutes: 30, country: de, where: Berlin,
+               queries: ["frontend developer", "full stack developer", "react developer",
+                         "java spring developer", "ai engineer", "llm engineer", "softwareentwickler"]}
+
+# Company career boards: every slug below was verified live (Dec 2026) with Berlin/Germany/remote-EU jobs.
+# Prune or add freely. Slug = the part of the company's job-board URL, e.g. jobs.ashbyhq.com/<slug>.
+companies:
+  greenhouse: [
+    # Berlin / Germany
+    contentful, hellofresh, auto1group, wolt, gostudent, commercetools, storyblok, spryker, appinio, numa, flix,
+    avimedical, vay, moia, ionos, grover, kununu, strato, staffbase, scout24, autoscout24, evernest, flaconi,
+    wooga, circ, celonis, marvelfusion, jetbrains, veriff,
+    # Dev tools / infra / SaaS with Berlin or remote-EU roles
+    grafanalabs, mongodb, elastic, datadog, gitlab, vercel, airtable, figma, wikimedia, mozilla, canonical,
+    cockroachlabs, tailscale, netlify, planetscale, dataiku, mirakl, algolia, typeform, calendly, cultureamp,
+    lattice, trustpilot, tines, intercom, klaviyo, databricks, cloudflare, fastly, twilio, okta, dropbox,
+    duolingo, chargepoint,
+    # AI
+    anthropic, stabilityai, polyai ]
+  lever: [agicap, contentsquare, finn, researchgate, swile, blablacar, malt, pigment, didomi, brevo,
+          jobandtalent, 15five, evernest]
+  ashby: [
+    # Berlin / Germany
+    getyourguide, babbel, enpal, knowunity, parloa, langdock, black-forest-labs, n8n, tacto, buena, cosuno,
+    plancraft, camunda, tourlane, holidu, klim, rebuy, zenjob, ostrom, uberall, mindpeak, dataguard, tonies,
+    eversports, lovable, deepl, rasa, weaviate,
+    # Dev tools / infra / SaaS
+    sanity, clickhouse, supabase, posthog, linear, notion, zapier, buffer, oyster, kong, render, railway,
+    temporal, airbyte, doctolib, oviva, paddle, primer, pennylane, mural, pandadoc, 1password, snyk, close,
+    redis, snowflake, preply, mapbox,
+    # AI
+    elevenlabs, cohere, openai, perplexity, replit, langchain, pinecone, modal, harvey, sierra, decagon,
+    poolside, synthesia, wayve ]
+  smartrecruiters: [deliveryhero, omio, canva, kaiahealth, sixt, boschgroup, home24, picnic, coople,
+                    stepstone, moberries, wise]
+  recruitee: [make]
+  personio: [personio, 1komma5grad, thermondo, bettermarks, merantix, juna, capmo, homeday, ada, carbmee,
+             westwing, instaffo, contentbird, mbition, everphone, contentpass, nextbike, wirelane, casavi,
+             getquin, celus, nfon, shyftplan]
+  workday: ["salesforce|12|External_Career_Site"]   # format: tenant|N|site  (tenant.wdN.myworkdayjobs.com/site)
+

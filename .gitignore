@@ -1,0 +1,18 @@
+# secrets & personal data: never commit
+.env
+.env.*
+config.yaml
+config.yaml.bak-*
+*.bak-*
+data/
+logs/
+*.db
+*.db-wal
+*.db-shm
+*.pdf
+
+# tooling
+.venv/
+__pycache__/
+*.pyc
+.DS_Store

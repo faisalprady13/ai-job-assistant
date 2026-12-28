@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf" content="{{CSRF}}">
+  <title>jobbot · weekly review</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="viz-root">
+  <header class="top">
+    <div>
+      <h1>jobbot <span class="muted">· weekly review</span></h1>
+      <p class="sub" id="subtitle">Loading…</p>
+    </div>
+    <button id="run-eval" class="btn">Run evaluation now</button>
+  </header>
+
+  <nav class="filters" aria-label="Filters">
+    <label>Applied in
+      <select id="f-range"><option value="all">All time</option><option value="365">Last 12 months</option>
+        <option value="90">Last 3 months</option><option value="28">Last 4 weeks</option></select></label>
+    <label>Track
+      <select id="f-track"><option value="">All tracks</option><option value="primary">Full-stack / Frontend</option>
+        <option value="ai">AI / LLM</option><option value="java">Java / Spring</option><option value="dx">DevEx / Tooling</option></select></label>
+    <label>Applied via
+      <select id="f-mode"><option value="">Bot + manual</option><option value="auto">Bot (auto-apply)</option>
+        <option value="manual">Manual</option></select></label>
+    <label>Posting language
+      <select id="f-lang"><option value="">DE + EN</option><option value="en">English</option><option value="de">German</option></select></label>
+  </nav>
+
+  <section class="tiles" id="tiles" aria-label="Key numbers"></section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>What happened to your applications</h2>
+      <p class="muted">Each band is a group of applications; its width is how many. Hover for details, click a stage to list its applications.</p>
+    </div>
+    <div id="legend" class="legend" aria-label="Legend"></div>
+    <div id="sankey" class="sankey" role="img" aria-label="Application outcome flow"></div>
+    <details class="table-view"><summary>Show as table</summary><div id="sankey-table"></div></details>
+  </section>
+
+  <section class="card" id="apps-card">
+    <div class="card-head">
+      <h2 id="apps-title">Applications</h2>
+      <button class="btn ghost small" id="apps-clear" hidden>Show all</button>
+    </div>
+    <div id="apps"></div>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <div class="card-head"><h2>Improvements I propose</h2>
+        <p class="muted">Nothing changes until you click Apply. Ethics rules and apply safeguards can't be changed from here.</p></div>
+      <div id="proposals"></div>
+      <h3>Recent changes</h3>
+      <div id="changes"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>My review of the week</h2><p class="muted" id="report-meta"></p></div>
+      <div id="narrative" class="narrative"></div>
+      <h3>Ideas for my code (for a Claude Code session)</h3>
+      <ul id="code-ideas" class="ideas"></ul>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div class="card"><div class="card-head"><h2>Bot pipeline this week</h2></div><div id="pipeline"></div></div>
+    <div class="card"><div class="card-head"><h2>Why jobs were dropped</h2></div><div id="filters"></div></div>
+  </section>
+  <section class="grid2">
+    <div class="card"><div class="card-head"><h2>Claude's fit scores this week</h2></div><div id="hist"></div></div>
+    <div class="card"><div class="card-head"><h2>Apply bot health</h2></div><div id="health"></div></div>
+  </section>
+  <section class="grid2">
+    <div class="card"><div class="card-head"><h2>Best boards (last 4 weeks)</h2></div><div id="boards"></div></div>
+    <div class="card"><div class="card-head"><h2>Recent job emails</h2><p class="muted" id="mail-meta"></p></div><div id="emails"></div></div>
+  </section>
+</div>
+
+<aside id="drawer" class="drawer" hidden aria-label="Application details">
+  <div class="drawer-inner">
+    <button class="btn ghost small close" id="drawer-close" aria-label="Close">✕</button>
+    <div id="drawer-body"></div>
+  </div>
+</aside>
+<div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>
