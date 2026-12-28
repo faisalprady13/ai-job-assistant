@@ -92,6 +92,7 @@ apply:
 
 # Gmail outcome tracking (IMAP, read-only). Credentials live in .env (GMAIL_ADDRESS, GMAIL_APP_PASSWORD).
 mail:
+  enabled: true                # false = don't sync Gmail after each check
   lookback_days: 60            # first sync scans this far back
   ghosted_after_days: 90       # no news for this long → "ghosted"
   instant_events: [interview_invite, assessment, offer]   # pinged on Telegram right away

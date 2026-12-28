@@ -124,3 +124,6 @@ and `logs/` are git-ignored.
 - Jobs come only from the company boards in `config.yaml` (aggregators are off). A company that isn't listed won't show up, so add slugs as you find companies you like.
 - Only jobs with a real post date count (strict 24h rule). Workday only says "Posted Today/Yesterday", so its ages are approximate.
 - Boards are polled with ETags, so an unchanged board costs a few hundred bytes.
+
+## License
+[MIT](LICENSE)

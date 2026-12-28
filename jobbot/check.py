@@ -225,7 +225,7 @@ def main():
         raise
     if a.report and not a.dry:
         report(cfg, time.time() - t0, jobs, n, stats, sent)
-    if not a.dry and os.environ.get("GMAIL_APP_PASSWORD"):
+    if not a.dry and os.environ.get("GMAIL_APP_PASSWORD") and cfg.get("mail", {}).get("enabled", True):
         try:  # isolated: an email problem must never block job checks
             from . import mail
             mail.sync()
