@@ -17,6 +17,17 @@ done
 [[ "$1" == "uninstall" ]] && { echo "✓ jobbot uninstalled"; exit 0; }
 
 [[ -f "$DIR/.env" ]] || { echo "✗ No .env — run: $PY -m jobbot.setup"; exit 1; }
+
+# Build the dashboard (React) if it's missing or older than its sources.
+DIST="$DIR/jobbot/web/dist/index.html"
+if [[ ! -f "$DIST" || -n "$(find "$DIR/frontend/src" "$DIR/frontend/index.html" "$DIR/frontend/package.json" -newer "$DIST" -print -quit 2>/dev/null)" ]]; then
+  if command -v npm >/dev/null; then
+    echo "→ building dashboard (npm ci && npm run build)…"
+    (cd "$DIR/frontend" && npm ci --silent && npm run build --silent) || { echo "✗ dashboard build failed"; exit 1; }
+  else
+    echo "⚠ npm not found: install Node ≥ 20 to build the dashboard (everything else still works)"
+  fi
+fi
 mkdir -p "$LA" "$DIR/logs"
 
 cat > "$LA/com.jobbot.check.plist" <<EOF

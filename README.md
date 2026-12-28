@@ -16,8 +16,47 @@ every 30 min (launchd)                                   always on (launchd)
 └─────────────────────────────────────────────┘
 ```
 
+## Dashboard
+
+![Weekly review dashboard: application outcome flow (synthetic demo data)](docs/dashboard-light.png)
+
+<sub>Synthetic demo data (`scripts/make_fixture_db.py`). Dark mode: [docs/dashboard-dark.png](docs/dashboard-dark.png)</sub>
+
+The weekly review runs at `http://localhost:8787`. Its core is an interactive **application-outcome Sankey**
+(applied → interview rounds → offer / rejected / ghosted), backed by a typed API:
+- KPI tiles and filters by period, track, bot vs manual, and posting language;
+- a drawer to correct an application's path;
+- improvement proposals with Apply / Undo;
+- pipeline and apply-bot health stats.
+
+| Layer | Stack |
+|---|---|
+| UI | React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui (Radix) · TanStack Query · custom SVG Sankey |
+| API | Python 3.12 stdlib HTTP server (localhost-only, CSRF token, Host/Origin checks, strict CSP) |
+| AI | Claude via the Claude Code CLI (`claude -p`, all tools disabled for untrusted input) |
+| Automation | Playwright (form filling), launchd schedules, Telegram Bot API, Gmail IMAP (read-only) |
+| Quality | oxlint (incl. `react/no-danger`) · Vitest + Testing Library · Playwright e2e · GitHub Actions CI |
+
+```
+frontend/src/
+  api/          typed client (CSRF), API types, TanStack Query hooks
+  features/     sankey/ (pure layout + SVG chart) · applications/ · proposals/ · filters/ · kpis/ · stats/ · review/
+  components/ui shadcn/ui primitives
+jobbot/         Python: sources, scoring, apply bot, mail tracking, stages, weekly evaluation, web API
+scripts/        make_fixture_db.py (synthetic data for demos and e2e tests)
+```
+
+### Frontend development
+```sh
+cd frontend && npm ci
+JOBBOT_DEV=1 ../.venv/bin/python -m jobbot.web &   # API on :8787 (also accepts the Vite origin)
+npm run dev                                          # UI on :5173 with hot reload, /api proxied
+npm run lint && npm run typecheck && npm test        # oxlint · tsc · Vitest
+npm run build && npm run e2e                         # Playwright against a synthetic database
+```
+
 ## Requirements
-- macOS (scheduling uses launchd), Python 3.12, [uv](https://docs.astral.sh/uv/) or pip
+- macOS (scheduling uses launchd), Python 3.12, [uv](https://docs.astral.sh/uv/) or pip, Node.js ≥ 20 (dashboard build)
 - [Claude Code](https://claude.com/claude-code) CLI logged in with your Claude subscription (`claude -p` does all the AI work,
   no API key needed)
 - `pdftotext` (`brew install poppler`) to turn your CV into text
@@ -34,7 +73,7 @@ mkdir -p data && cp ~/path/to/your-cv.pdf data/cv.pdf && pdftotext -layout data/
 
 .venv/bin/python -m jobbot.setup            # Telegram bot token + chat id, optional Adzuna / Gmail
 .venv/bin/python -m jobbot.check --dry      # try one run without Telegram
-./install.sh                                # installs + starts the launchd agents
+./install.sh                                # builds the dashboard, installs + starts the launchd agents
 ```
 Uninstall: `./install.sh uninstall`
 

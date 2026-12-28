@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import re
 import secrets
 import subprocess
@@ -19,9 +20,17 @@ from urllib.parse import parse_qs, urlparse
 from . import configedit, stages
 from .common import ROOT, db, load_config, log, now_utc, setup_logging
 
-HOST, PORT = "127.0.0.1", 8787
+HOST, PORT = "127.0.0.1", int(os.environ.get("JOBBOT_PORT", "8787"))  # port override for tests
 ALLOWED_HOSTS = {f"localhost:{PORT}", f"127.0.0.1:{PORT}"}
-STATIC = Path(__file__).parent / "web"
+ALLOWED_ORIGINS = {f"http://{h}" for h in ALLOWED_HOSTS}
+if os.environ.get("JOBBOT_DEV") == "1":  # Vite dev server (npm run dev) proxies /api here
+    ALLOWED_ORIGINS |= {"http://localhost:5173", "http://127.0.0.1:5173"}
+DIST = Path(__file__).parent / "web" / "dist"  # built by: npm --prefix frontend run build
+MIME = {".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2",
+        ".png": "image/png", ".ico": "image/x-icon", ".map": "application/json"}
+NOT_BUILT = (b"<!doctype html><meta charset=utf-8><title>jobbot</title><p style='font:14px system-ui;padding:40px'>"
+             b"The dashboard isn't built yet. Run: <code>npm --prefix frontend ci && npm --prefix frontend run build</code>"
+             b" (or <code>./install.sh</code>), then reload.")
 TOKEN = secrets.token_urlsafe(32)
 KINDS = {"interview", "assessment", "offer", "rejected", "withdrawn"}
 
@@ -120,15 +129,15 @@ class H(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         log.info("web %s", fmt % args)
 
-    def _send(self, code: int, body: bytes, ctype: str):
+    def _send(self, code: int, body: bytes, ctype: str, cache: str = "no-store"):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Content-Security-Policy",
-                         "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; "
+                         "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
                          "connect-src 'self'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(body)
@@ -149,11 +158,17 @@ class H(BaseHTTPRequestHandler):
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         try:
             if u.path == "/":
-                html = (STATIC / "index.html").read_text().replace("{{CSRF}}", TOKEN)
-                return self._send(200, html.encode(), "text/html; charset=utf-8")
-            if u.path in ("/app.js", "/styles.css"):
-                ctype = "text/javascript" if u.path.endswith(".js") else "text/css"
-                return self._send(200, (STATIC / u.path[1:]).read_bytes(), f"{ctype}; charset=utf-8")
+                index = DIST / "index.html"
+                body = index.read_bytes() if index.exists() else NOT_BUILT
+                return self._send(200, body, "text/html; charset=utf-8")
+            if m := re.fullmatch(r"/assets/([\w.-]+)", u.path):  # content-hashed build output
+                f = DIST / "assets" / m.group(1)
+                if f.is_file() and f.suffix in MIME:
+                    return self._send(200, f.read_bytes(), f"{MIME[f.suffix]}; charset=utf-8",
+                                      cache="public, max-age=31536000, immutable")
+                return self._send(404, b"not found", "text/plain")
+            if u.path == "/api/session":  # same-origin only: no CORS headers, and Host is checked above
+                return self._json({"csrf": TOKEN})
             if u.path == "/api/report":
                 return self._json(api_report())
             if u.path == "/api/sankey":
@@ -170,7 +185,7 @@ class H(BaseHTTPRequestHandler):
         if not self._host_ok():
             return
         origin = self.headers.get("Origin")
-        if (origin and urlparse(origin).netloc not in ALLOWED_HOSTS) or \
+        if (origin and origin not in ALLOWED_ORIGINS) or \
                 self.headers.get("X-CSRF-Token") != TOKEN or \
                 not (self.headers.get("Content-Type") or "").startswith("application/json"):
             return self._json({"error": "forbidden"}, 403)

@@ -12,6 +12,11 @@ logs/
 *.pdf
 
 # tooling
+jobbot/web/dist/
+frontend/node_modules/
+frontend/test-results/
+frontend/playwright-report/
+frontend/blob-report/
 .venv/
 __pycache__/
 *.pyc
